@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Goal Coach Widget</title>
+  <style>
+    :root {
+      --bg:#f7f9fc;          /* soft white background */
+      --card:#ffffff;        /* card background */
+      --text:#1f3a8a;        /* blue main text */
+      --muted:#5b6ea6;       /* muted blue-gray */
+      --line:#e5eaf3;        /* light divider lines */
+    }
+
+    body {
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    .sub { margin: 0 0 18px; color: var(--muted); }
+
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px){ .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(10, 33, 97, 0.06);
+    }
+
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+    label { font-size: 12px; color: var(--muted); display:block; margin-bottom: 6px; }
+
+    input, select, textarea {
+      background:#ffffff;
+      border:1px solid var(--line);
+      color:var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline:none;
+      width:100%;
+    }
+
+    input::placeholder, textarea::placeholder { color: rgba(31,58,138,0.45); }
+
+    textarea { min-height: 84px; resize: vertical; }
+
+    button {
+      background:#2563eb;   /* blue */
+      color:#ffffff;
+      border:none;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor:pointer;
+    }
+
+    button.secondary {
+      background:#eef2ff;
+      color:#1f3a8a;
+      border:1px solid var(--line);
+      font-weight:700;
+    }
+
+    button:disabled { opacity: .6; cursor:not-allowed; }
+
+    .pill {
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      color:var(--muted);
+      font-size:12px;
+      background:#ffffff;
+    }
+
+    .goals { display:flex; flex-direction:column; gap: 10px; margin-top: 10px; }
+
+    .goalItem {
+      border:1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background:#ffffff;
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+    }
+
+    .goalText { color: var(--text); }
+
+    .x {
+      background:#ffffff;
+      color:var(--muted);
+      border:1px solid var(--line);
+      padding:6px 10px;
+      border-radius: 999px;
+      cursor:pointer;
+      font-weight:700;
+    }
+
+    .out { white-space: pre-wrap; font-size: 14px; line-height: 1.45; color: var(--text); }
+
+    .hr { height:1px; background: var(--line); margin: 12px 0; }
+
+    .tiny { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AI Goal Coach</h1>
+    <p class="sub">Turn goals into daily, adaptive action plans using AI-style strategy rotation.</p>
+
+    <div class="grid">
+      <!-- LEFT: Inputs -->
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div class="pill">Mode: Demo (no API key)</div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <div style="flex: 2; min-width: 260px;">
+            <label>Add a goal</label>
+            <input id="goalInput" type="text" placeholder="e.g., Draft audit risk memo; Study FAR; Reduce close errors" />
+          </div>
+          <div style="flex: 0;">
+            <label>&nbsp;</label>
+            <button id="addGoalBtn">Add</button>
+          </div>
+        </div>
+
+        <div class="goals" id="goalsList"></div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <div style="flex:1; min-width: 160px;">
+            <label>Time available today</label>
+            <select id="timeAvail">
+              <option value="15">15 minutes</option>
+              <option value="30" selected>30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">60 minutes</option>
+              <option value="90">90 minutes</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width: 160px;">
+            <label>Energy level</label>
+            <select id="energy">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width: 200px;">
+            <label>Context</label>
+            <select id="context">
+              <option value="accounting student">Accounting student</option>
+              <option value="audit internship">Audit internship</option>
+              <option value="month-end close">Month-end close</option>
+              <option value="data/analytics project">Data/analytics project</option>
+              <option value="general productivity" selected>General productivity</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <div style="flex:1; min-width: 260px;">
+            <label>Yesterday’s obstacle (optional)</label>
+            <input id="obstacle" type="text" placeholder="e.g., procrastinated; unclear instructions; ran out of time" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top: 14px;">
+          <button id="generateBtn">Generate Today’s Plan</button>
+          <button class="secondary" id="saveObstacleBtn">Save Obstacle</button>
+          <button class="secondary" id="tomorrowBtn">Generate Tomorrow (Adapted)</button>
+        </div>
+
+        <div class="tiny" style="margin-top:10px;">
+          Tip: For a clean demo, add 2–3 goals and run “Today” then “Tomorrow.”
+        </div>
+      </div>
+
+      <!-- RIGHT: Output -->
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <label>Output</label>
+            <div class="pill">Day: <span id="dayLabel">Today</span></div>
+          </div>
+          <button class="secondary" id="clearBtn">Clear Output</button>
+        </div>
+        <div class="hr"></div>
+        <div id="output" class="out">Add goals on the left, then click “Generate Today’s Plan.”</div>
+        <div class="hr"></div>
+        <div class="tiny" id="statusLine"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    goals: [],
+    dayIndex: 0,        // 0 = today, 1 = tomorrow
+    obstaclesLog: []    // keep history
+  };
+
+  // Strategy rotation (demo "AI")
+  const STRATEGIES = [
+    "Start with the smallest ‘win’ to build momentum",
+    "Template-first: outline and fill in blanks",
+    "Teach-it-back: explain it simply before doing it",
+    "Risk-first: identify what could go wrong, then act",
+    "Time-box: 10–10–10 minute sprint structure",
+    "Example-first: find 2 examples then replicate",
+    "Hardest-first: do the highest-friction step first",
+    "Checklists + controls: prevent errors before speed"
+  ];
+
+  function load() {
+    const saved = JSON.parse(localStorage.getItem("goalCoachState") || "{}");
+    if (Array.isArray(saved.goals)) state.goals = saved.goals;
+    if (typeof saved.dayIndex === "number") state.dayIndex = saved.dayIndex;
+    if (Array.isArray(saved.obstaclesLog)) state.obstaclesLog = saved.obstaclesLog;
+
+    renderGoals();
+    $("dayLabel").textContent = dayLabel();
+  }
+
+  function persist() {
+    localStorage.setItem("goalCoachState", JSON.stringify({
+      goals: state.goals,
+      dayIndex: state.dayIndex,
+      obstaclesLog: state.obstaclesLog
+    }));
+  }
+
+  function renderGoals() {
+    const list = $("goalsList");
+    list.innerHTML = "";
+
+    if (state.goals.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "tiny";
+      empty.textContent = "No goals yet. Add 2–3 for your demo.";
+      list.appendChild(empty);
+      return;
+    }
+
+    state.goals.forEach((g, idx) => {
+      const item = document.createElement("div");
+      item.className = "goalItem";
+
+      const left = document.createElement("div");
+      left.className = "goalText";
+      left.textContent = g;
+
+      const btn = document.createElement("button");
+      btn.className = "x";
+      btn.textContent = "Remove";
+      btn.onclick = () => {
+        state.goals.splice(idx, 1);
+        persist();
+        renderGoals();
+      };
+
+      item.appendChild(left);
+      item.appendChild(btn);
+      list.appendChild(item);
+    });
+  }
+
+  function addGoal() {
+    const t = $("goalInput").value.trim();
+    if (!t) return;
+    state.goals.push(t);
+    $("goalInput").value = "";
+    persist();
+    renderGoals();
+  }
+
+  function setStatus(msg) {
+    $("statusLine").textContent = msg || "";
+  }
+
+  function setOutput(text) {
+    $("output").textContent = text;
+  }
+
+  function dayLabel() {
+    return state.dayIndex === 0 ? "Today" : "Tomorrow";
+  }
+
+  function currentObstacle() {
+    const typed = $("obstacle").value.trim();
+    if (typed) return typed;
+    const last = state.obstaclesLog[state.obstaclesLog.length - 1];
+    return last ? last.text : "";
+  }
+
+  function getStrategy(goal, dayIndex) {
+    const i = state.goals.indexOf(goal);
+    const sIdx = (i + dayIndex) % STRATEGIES.length;
+    return STRATEGIES[sIdx];
+  }
+
+  function buildDemoPlan() {
+    const minutes = Number($("timeAvail").value);
+    const energy = $("energy").value;
+    const context = $("context").value;
+    const obstacle = currentObstacle();
+
+    let out = `DAY: ${dayLabel()}\n`;
+    out += `Context: ${context}\nTime: ${minutes} minutes | Energy: ${energy}\n`;
+    if (obstacle) out += `Obstacle to account for: ${obstacle}\n`;
+    out += "\n";
+
+    state.goals.forEach((goal, idx) => {
+      const strategy = getStrategy(goal, state.dayIndex);
+
+      // Adaptation hint for demo effect
+      const adaptHint = obstacle ? ` (adapted for "${obstacle}")` : "";
+
+      out += `GOAL ${idx + 1}: ${goal}\n`;
+      out += `1) Today’s strategy: ${strategy}\n`;
+      out += `2) 3-step plan:\n`;
+      out += `   - Step 1 (5 min): Define “done” + list the next 2 actions${adaptHint}\n`;
+      out += `   - Step 2 (${Math.max(10, Math.floor(minutes * 0.6))} min): Do the core work in one timed sprint\n`;
+      out += `   - Step 3 (5 min): Quick review + write the next step for tomorrow\n`;
+      out += `3) Business lens: Reduce risk by documenting assumptions, using a checklist, and doing a quick verification pass.\n`;
+      out += `4) Time estimate: ~${Math.min(minutes, 25 + idx * 5)} minutes\n\n`;
+    });
+
+    out += "Reflection question: What was the #1 thing that helped or hurt your progress today?\n";
+    return out;
+  }
+
+  function generate() {
+    if (state.goals.length === 0) {
+      setOutput("Add at least 1 goal first.");
+      return;
+    }
+    $("dayLabel").textContent = dayLabel();
+    setStatus("Generating...");
+    const text = buildDemoPlan();
+    setOutput(text);
+    setStatus("Done.");
+  }
+
+  function saveObstacle() {
+    const t = $("obstacle").value.trim();
+    if (!t) {
+      setStatus("No obstacle typed to save.");
+      return;
+    }
+    state.obstaclesLog.push({ day: dayLabel(), text: t, ts: new Date().toISOString() });
+    persist();
+    setStatus(`Saved obstacle: "${t}"`);
+  }
+
+  function tomorrow() {
+    state.dayIndex = 1;
+    persist();
+    generate();
+  }
+
+  // Wire up events
+  $("addGoalBtn").onclick = addGoal;
+  $("goalInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addGoal(); });
+
+  $("generateBtn").onclick = () => { state.dayIndex = 0; persist(); generate(); };
+  $("tomorrowBtn").onclick = tomorrow;
+  $("saveObstacleBtn").onclick = saveObstacle;
+
+  $("clearBtn").onclick = () => {
+    setOutput("Cleared. Click Generate to produce a plan.");
+    setStatus("");
+  };
+
+  load();
+</script>
+</body>
+</html>
